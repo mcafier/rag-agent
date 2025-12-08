@@ -20,11 +20,11 @@ You can test the full functionality immediately in your browser. No API key or i
 
 ## 🚀 Key Architectural Features
 
-*   ** LangGraph State Machine:** Moves beyond rigid chains to a cyclic graph architecture, allowing for decision-making steps (e.g., "Is this document relevant?").
-*   ** Query Transformation:** Implements a "Rewriter Node" that reformulates user questions based on chat history (resolving coreferences like "it" or "that") before retrieval.
-*   ** Self-Reflection (Relevance Grading):** A dedicated evaluation step filters out irrelevant retrieved chunks (e.g., bibliography noise) to prevent hallucinations.
-*   ** Strict Context Isolation:** Uses unique session IDs to ensure user-uploaded documents are kept effectively in-memory and isolated from the default knowledge base.
-*   ** Precise Citations:** Delivers transparent answers with direct references to source files and page numbers.
+*   **LangGraph State Machine:** Moves beyond rigid chains to a cyclic graph architecture, allowing for decision-making steps (e.g., "Is this document relevant?").
+*   **Query Transformation:** Implements a "Rewriter Node" that reformulates user questions based on chat history (resolving coreferences like "it" or "that") before retrieval.
+*   **Self-Reflection (Relevance Grading):** A dedicated evaluation step filters out irrelevant retrieved chunks (e.g., bibliography noise) to prevent hallucinations.
+*   **Strict Context Isolation:** Uses unique session IDs to ensure user-uploaded documents are kept effectively in-memory and isolated from the default knowledge base.
+*   **Precise Citations:** Delivers transparent answers with direct references to source files and page numbers.
 
 ## 🛠️ Technical Stack
 
