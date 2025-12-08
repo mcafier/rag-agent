@@ -1,0 +1,26 @@
+# Frameworks
+langchain
+langchain-community
+langchain-core
+langgraph
+
+# Integrations
+langchain-groq
+langchain-chroma
+langchain-huggingface
+
+# Database & Vectors
+chromadb
+sentence-transformers
+
+# Utilities
+pypdf
+python-dotenv
+pydantic
+
+# UI
+streamlit
+
+# Deployment Fixes
+# This is required for Streamlit Cloud to handle ChromaDB's SQLite requirement
+pysqlite3-binary
