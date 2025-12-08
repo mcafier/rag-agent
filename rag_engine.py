@@ -47,7 +47,8 @@ class RAGEngine:
                 from langchain_community.document_loaders import PyPDFLoader
                 loader = PyPDFLoader("data/cpumemory.pdf")
                 docs = loader.load()
-                docs.page_content = self._clean_text(docs.page_content)
+                for doc in docs: 
+                    doc.page_content = self._clean_text(doc.page_content)
                 text_splitter = RecursiveCharacterTextSplitter(chunk_size=1000, chunk_overlap=200)
                 splits = text_splitter.split_documents(docs)
                 self.default_db = Chroma.from_documents(
