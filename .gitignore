@@ -1,0 +1,12 @@
+# Python junk
+__pycache__/
+*.pyc
+
+# Vector Database (Too large for git, we rebuild it locally)
+vectorstore/
+
+# Variables (security risk)
+.env
+
+# Streamlit
+.streamlit/

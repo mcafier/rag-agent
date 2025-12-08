@@ -1,0 +1,118 @@
+import os
+import streamlit as st
+import tempfile
+from langchain_core.messages import HumanMessage, AIMessage
+
+from rag_engine import RAGEngine
+
+st.set_page_config(page_title="RAG Portfolio", layout="wide")
+
+# --- INITIAL SETUP ---
+if "chat_history" not in st.session_state:
+    st.session_state.chat_history = []
+
+# Track a key for the file uploader to allow resetting it
+if "uploader_key" not in st.session_state:
+    st.session_state.uploader_key = 0
+
+@st.cache_resource
+def get_engine():
+    # Initializes with the default PDF
+    return RAGEngine()
+
+engine = get_engine()
+
+# --- SIDEBAR ---
+with st.sidebar:
+    st.header("🗂️ Knowledge Base")
+    
+    uploaded_files = st.file_uploader(
+        "Upload PDF(s)", 
+        type="pdf", 
+        accept_multiple_files=True,
+        key=f"uploader_{st.session_state.uploader_key}"
+    )
+    
+    if uploaded_files:
+        if st.button("Process Documents"):
+            with st.spinner("Indexing documents..."):
+                files_to_process = []
+                for uploaded_file in uploaded_files:
+                    # Save each to temp
+                    with tempfile.NamedTemporaryFile(delete=False, suffix=".pdf") as tmp:
+                        tmp.write(uploaded_file.getvalue())
+                        tmp_path = tmp.name
+                        files_to_process.append((tmp_path, uploaded_file.name))
+                
+                # Process batch
+                num_chunks = engine.process_user_files(files_to_process)
+                
+                # Cleanup temp files
+                for path, _ in files_to_process:
+                    os.remove(path)
+                    
+                st.session_state.chat_history = [] 
+                st.success(f"Added {len(files_to_process)} files ({num_chunks} chunks)!")
+    
+    # Clear Button
+    if st.button("Clear User Context / Reset"):
+        st.info("Reset to default knowledge base.")
+        # 1. Reset Backend
+        engine.clear_user_context()
+        # 2. Reset Chat History
+        st.session_state.chat_history = []
+        # 3. Reset Uploader Widget (by changing its key)
+        st.session_state.uploader_key += 1
+        # 4. Force Rerun to update UI immediately
+        st.rerun()
+
+
+# --- MAIN UI ---
+st.title("📘 RAG Technical Assistant")
+
+# Context Indicator
+if engine.current_db == engine.default_db:
+    st.info("ℹ️ **Demo Mode:** Answering based on *'What Every Programmer Should Know About Memory'* (Drepper, 2007).")
+else:
+    st.warning("⚠️ **Custom Mode:** Answering based on your uploaded document.")
+
+# Chat Display
+for msg in st.session_state.chat_history:
+    type_str = "user" if isinstance(msg, HumanMessage) else "assistant"
+    with st.chat_message(type_str):
+        st.markdown(msg.content)
+
+# Input Area
+user_input = st.chat_input("Ask a question...")
+
+if user_input:
+    st.session_state.chat_history.append(HumanMessage(content=user_input))
+    with st.chat_message("user"):
+        st.markdown(user_input)
+
+    # Run Graph
+    app = engine.build_graph()
+    
+    with st.chat_message("assistant"):
+        with st.spinner("Thinking..."):
+            inputs = {
+                "question": user_input,
+                "chat_history": st.session_state.chat_history
+            }
+            
+            result = app.invoke(inputs)
+            answer = result["answer"]
+            source_docs = result["documents"]
+            
+            st.markdown(answer)
+            
+            # Sources Expander
+            if source_docs: # In case the Grader eliminated all sources, don't display sources
+                with st.expander("📚 View Sources"):
+                    for i, doc in enumerate(source_docs):
+                        page = doc.metadata.get("page", "Unknown")
+                        source = os.path.basename(doc.metadata.get("source", "Uploaded File"))
+                        st.markdown(f"**Ref {i+1}:** {source} (Page {page})")
+                        st.caption(doc.page_content[:200] + "...")
+                
+            st.session_state.chat_history.append(AIMessage(content=answer))
