@@ -1,4 +1,4 @@
-# 🧠 Agentic RAG Assistant with LangGraph & Llama 3.1 
+# Agentic RAG Assistant with LangGraph & Llama 3.1 
 
 [![Streamlit App](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://rag-agent-01.streamlit.app/)
 
@@ -12,7 +12,7 @@ A production-grade Retrieval-Augmented Generation (RAG) assistant designed to an
 
 Instead of a naive "Retrieve-Then-Generate" chain, this project implements a **Stateful Agentic Workflow** using **LangGraph**. It features active self-correction, query transformation, and strict data isolation for multi-document sessions.
 
-## 🛜​ Live Demo & Usage
+## 🛜​ Live Demo
 You can test the full functionality immediately in your browser. No API key or installation required.
 👉 **[Click here to open the Live App](https://rag-agent-01.streamlit.app)**
 
