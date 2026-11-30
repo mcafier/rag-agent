@@ -1,3 +1,4 @@
+import logging
 import os
 import uuid
 from pathlib import Path
@@ -20,6 +21,7 @@ from indexing import EMBEDDING_MODEL, build_index, load_chunks
 
 
 load_dotenv()
+logger = logging.getLogger(__name__)
 
 # --- CONFIG ---
 LLM_MODEL = "openai/gpt-oss-20b"
@@ -30,8 +32,9 @@ DEFAULT_DATA_DIR = "data"
 class AgentState(TypedDict):
     question: str
     chat_history: List[BaseMessage]
-    documents: List[Document] 
+    documents: List[Document]
     answer: str
+    grader_errors: int  # grader calls that failed; those documents were kept
 
 # --- ENGINE CLASS ---
 class RAGEngine:
@@ -169,6 +172,7 @@ class RAGEngine:
         chain = prompt | self.llm | parser
 
         filtered_docs = []
+        grader_errors = 0
         for doc in documents:
             try:
                 # Run the grader on each document
@@ -185,12 +189,14 @@ class RAGEngine:
                 else:
                     continue # Discard irrelevant docs
             except Exception as e:
-                # Fallback: If JSON parsing fails (rare), assume relevant to be safe
-                # or print error for debugging.
-                print(f"Grading error: {e}")
+                # Fail open: keep the document so a rate limit or a malformed
+                # reply doesn't empty the context. The count is returned so
+                # evaluation runs can detect a grader that silently did nothing.
+                logger.warning("Grader call failed, keeping document: %s", e)
+                grader_errors += 1
                 filtered_docs.append(doc)
-        
-        return {"documents": filtered_docs}
+
+        return {"documents": filtered_docs, "grader_errors": grader_errors}
 
 
     def generate_node(self, state: AgentState):
