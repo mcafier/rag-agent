@@ -13,7 +13,6 @@ vectorstore/
 
 # Claude
 CLAUDE.local.md
-NOTES.md
 .claude/
 notes/
 docs/
@@ -21,3 +20,6 @@ plans/
 
 # uv 
 .venv/
+# Private working files
+notes/
+plans/

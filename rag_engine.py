@@ -22,7 +22,7 @@ from indexing import EMBEDDING_MODEL, build_index, load_chunks
 load_dotenv()
 
 # --- CONFIG ---
-LLM_MODEL = "llama-3.1-8b-instant"
+LLM_MODEL = "openai/gpt-oss-20b"
 DEFAULT_DB_PATH = "./vectorstore"
 DEFAULT_DATA_DIR = "data"
 
