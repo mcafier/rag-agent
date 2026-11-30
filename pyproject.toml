@@ -1,0 +1,20 @@
+[project]
+name = "rag-agent"
+version = "0.1.0"
+description = "RAG over PDFs with LangGraph, ChromaDB and Groq, with an evaluation of query rewriting and relevance grading"
+requires-python = ">=3.11,<3.13"
+dependencies = [
+    "chromadb",
+    "langchain",
+    "langchain-chroma",
+    "langchain-community",
+    "langchain-core",
+    "langchain-groq",
+    "langchain-huggingface",
+    "langgraph",
+    "pydantic",
+    "pypdf",
+    "python-dotenv",
+    "sentence-transformers",
+    "streamlit",
+]

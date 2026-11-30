@@ -10,3 +10,11 @@ vectorstore/
 
 # Streamlit
 .streamlit/
+
+# Claude
+CLAUDE.local.md
+NOTES.md
+.claude/
+
+# uv 
+.venv/
