@@ -15,6 +15,9 @@ vectorstore/
 CLAUDE.local.md
 NOTES.md
 .claude/
+notes/
+docs/
+plans/
 
 # uv 
 .venv/
