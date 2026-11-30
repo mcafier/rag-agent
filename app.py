@@ -11,6 +11,12 @@ st.set_page_config(page_title="RAG Portfolio", layout="wide")
 if "chat_history" not in st.session_state:
     st.session_state.chat_history = []
 
+# This session's own index (None = use the shared default knowledge base).
+# It lives in session_state, not on the cached engine, so uploads are never
+# visible to other visitors.
+if "user_db" not in st.session_state:
+    st.session_state.user_db = None
+
 # Track a key for the file uploader to allow resetting it
 if "uploader_key" not in st.session_state:
     st.session_state.uploader_key = 0
@@ -37,28 +43,29 @@ with st.sidebar:
         if st.button("Process Documents"):
             with st.spinner("Indexing documents..."):
                 files_to_process = []
-                for uploaded_file in uploaded_files:
-                    # Save each to temp
-                    with tempfile.NamedTemporaryFile(delete=False, suffix=".pdf") as tmp:
-                        tmp.write(uploaded_file.getvalue())
-                        tmp_path = tmp.name
-                        files_to_process.append((tmp_path, uploaded_file.name))
-                
-                # Process batch
-                num_chunks = engine.process_user_files(files_to_process)
-                
-                # Cleanup temp files
-                for path, _ in files_to_process:
-                    os.remove(path)
-                    
+                try:
+                    for uploaded_file in uploaded_files:
+                        # PyPDFLoader needs a path on disk
+                        with tempfile.NamedTemporaryFile(delete=False, suffix=".pdf") as tmp:
+                            tmp.write(uploaded_file.getvalue())
+                            files_to_process.append((tmp.name, uploaded_file.name))
+
+                    st.session_state.user_db, num_chunks = engine.index_user_files(
+                        files_to_process, st.session_state.user_db
+                    )
+                finally:
+                    for path, _ in files_to_process:
+                        os.remove(path)
+
                 st.session_state.chat_history = [] 
                 st.success(f"Added {len(files_to_process)} files ({num_chunks} chunks)!")
     
     # Clear Button
     if st.button("Clear User Context / Reset"):
         st.info("Reset to default knowledge base.")
-        # 1. Reset Backend
-        engine.clear_user_context()
+        # 1. Free this session's index
+        engine.drop_user_index(st.session_state.user_db)
+        st.session_state.user_db = None
         # 2. Reset Chat History
         st.session_state.chat_history = []
         # 3. Reset Uploader Widget (by changing its key)
@@ -71,7 +78,7 @@ with st.sidebar:
 st.title("📘 RAG Technical Assistant")
 
 # Context Indicator
-if engine.current_db == engine.default_db:
+if st.session_state.user_db is None:
     st.info("ℹ️ **Demo Mode:** Answering based on *'What Every Programmer Should Know About Memory'* (Drepper, 2007).")
 else:
     st.warning("⚠️ **Custom Mode:** Answering based on your uploaded document.")
@@ -100,7 +107,9 @@ if user_input:
                 "chat_history": st.session_state.chat_history
             }
             
-            result = app.invoke(inputs)
+            result = app.invoke(
+                inputs, config={"configurable": {"db": st.session_state.user_db}}
+            )
             answer = result["answer"]
             source_docs = result["documents"]
             

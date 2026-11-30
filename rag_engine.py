@@ -1,29 +1,30 @@
 import os
+import uuid
+from pathlib import Path
 from typing import TypedDict, List
 from dotenv import load_dotenv
-import uuid
-import re
 
 from langchain_groq import ChatGroq
 from langchain_chroma import Chroma
 from langchain_huggingface import HuggingFaceEmbeddings
 from langchain_core.documents import Document
-from langchain_text_splitters import RecursiveCharacterTextSplitter
-from langchain_community.document_loaders import PyPDFLoader
 from langgraph.graph import StateGraph, END
 from langchain_core.messages import BaseMessage
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.output_parsers import StrOutputParser
+from langchain_core.runnables import RunnableConfig
 from pydantic import BaseModel, Field # Needed for structured output
 from langchain_core.output_parsers import JsonOutputParser
+
+from indexing import EMBEDDING_MODEL, build_index, load_chunks
 
 
 load_dotenv()
 
 # --- CONFIG ---
-EMBEDDING_MODEL = "all-MiniLM-L6-v2"
 LLM_MODEL = "llama-3.1-8b-instant"
 DEFAULT_DB_PATH = "./vectorstore"
+DEFAULT_DATA_DIR = "data"
 
 # --- STATE DEFINITION ---
 class AgentState(TypedDict):
@@ -37,98 +38,52 @@ class RAGEngine:
     def __init__(self, default_db_path: str = DEFAULT_DB_PATH):
         self.embeddings = HuggingFaceEmbeddings(model_name=EMBEDDING_MODEL)
         self.llm = ChatGroq(model=LLM_MODEL)
-        
-        # 1. Load or Build Default Knowledge Base
-        # This is CRITICAL for deployment. If the folder is missing (on the cloud), 
-        # we rebuild it on the fly.
-        if not os.path.exists(default_db_path):
-            print("Default DB missing. Rebuilding...")
-            if os.path.exists("data/cpumemory.pdf"): 
-                from langchain_community.document_loaders import PyPDFLoader
-                loader = PyPDFLoader("data/cpumemory.pdf")
-                docs = loader.load()
-                for doc in docs: 
-                    doc.page_content = self._clean_text(doc.page_content)
-                text_splitter = RecursiveCharacterTextSplitter(chunk_size=1000, chunk_overlap=200)
-                splits = text_splitter.split_documents(docs)
-                self.default_db = Chroma.from_documents(
-                    documents=splits, 
-                    embedding=self.embeddings, 
-                    persist_directory=default_db_path
-                )
-            else:
-                self.default_db = None
-        else:
+
+        # The default index is shared by all sessions and never modified.
+        # On a fresh deployment the vectorstore/ folder is absent (it is
+        # gitignored), so rebuild it from the PDFs in data/.
+        if os.path.exists(default_db_path):
             self.default_db = Chroma(
-                persist_directory=default_db_path, 
-                embedding_function=self.embeddings
-            )
-            
-        self.current_db = self.default_db
-
-    def _clean_text(self, text: str) -> str:
-        """
-        Cleans PDF extraction artifacts.
-        1. Joins hyphenated words split across lines (e.g., "moth-\nerboard" -> "motherboard")
-        """
-        # Fix hyphenated words at line breaks
-        text = re.sub(r'(\w+)-\n(\w+)', r'\1\2', text)
-        
-        return text.strip()
-    
-    
-
-    def process_user_files(self, files_info: List[tuple]) -> int:
-        """
-        Processes a LIST of user files (path, original_name).
-        """
-        all_splits = []
-        
-        for file_path, original_name in files_info:
-            loader = PyPDFLoader(file_path)
-            docs = loader.load()
-            
-            for doc in docs:
-                doc.page_content = self._clean_text(doc.page_content)
-                doc.metadata["source"] = original_name
-                
-            text_splitter = RecursiveCharacterTextSplitter(
-                chunk_size=1000, 
-                chunk_overlap=200,
-                separators=["\n\n", "\n", " ", ""]
-            )
-            all_splits.extend(text_splitter.split_documents(docs))
-        
-        # Logic: 
-        # If we are currently using the default DB, start a NEW fresh session.
-        # If we are already using a custom DB (user added files previously), append to it.
-        if self.current_db == self.default_db:
-            # This forces Chroma to create a brand new empty bucket
-            new_collection_name = f"user_session_{uuid.uuid4()}"
-            self.current_db = Chroma.from_documents(
-                documents=all_splits,
-                embedding=self.embeddings, 
-                collection_name=new_collection_name
+                persist_directory=default_db_path,
+                embedding_function=self.embeddings,
             )
         else:
-            self.current_db.add_documents(all_splits)
-            
-        return len(all_splits)
+            pdfs = sorted(str(p) for p in Path(DEFAULT_DATA_DIR).glob("*.pdf"))
+            self.default_db = (
+                build_index(pdfs, default_db_path, self.embeddings) if pdfs else None
+            )
 
-    def clear_user_context(self):
-        """Resets to default without reloading the page."""
-        self.current_db = self.default_db
+    def index_user_files(self, files_info: List[tuple], db: Chroma | None = None):
+        """Index (path, original_name) PDFs into a per-session store.
 
-    def get_retriever(self):
-        if not self.current_db:
-            raise ValueError("No Vector Store initialized.")
-        return self.current_db.as_retriever(search_kwargs={"k": 4})
+        Pass the session's existing store to append to it; otherwise a new
+        in-memory collection is created. Returns (store, number_of_chunks).
+        """
+        chunks = [
+            chunk
+            for path, name in files_info
+            for chunk in load_chunks(path, source_name=name)
+        ]
+        if db is None:
+            db = Chroma(
+                collection_name=f"user_session_{uuid.uuid4()}",
+                embedding_function=self.embeddings,
+            )
+        db.add_documents(chunks)
+        return db, len(chunks)
+
+    def drop_user_index(self, db: Chroma | None):
+        """Free a session's in-memory collection."""
+        if db is not None:
+            db.delete_collection()
 
     # --- NODES ---
-    def retrieve_node(self, state: AgentState):
-        question = state["question"]
-        retriever = self.get_retriever()
-        documents = retriever.invoke(question)
+    def retrieve_node(self, state: AgentState, config: RunnableConfig):
+        # The store is chosen per call: the session's own, else the default.
+        db = config["configurable"].get("db") or self.default_db
+        if db is None:
+            raise ValueError("No vector store available.")
+        documents = db.as_retriever(search_kwargs={"k": 4}).invoke(state["question"])
         return {"documents": documents}
     
     # --- NEW NODE: QUERY TRANSFORMATION ---
