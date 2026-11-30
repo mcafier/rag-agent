@@ -104,7 +104,7 @@ if user_input:
         with st.spinner("Thinking..."):
             inputs = {
                 "question": user_input,
-                "chat_history": st.session_state.chat_history
+                "chat_history": st.session_state.chat_history[:-1]
             }
             
             result = app.invoke(
