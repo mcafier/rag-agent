@@ -209,18 +209,28 @@ class RAGEngine:
         })
         return {"answer": answer}
 
-    def build_graph(self):
-        workflow = StateGraph(AgentState)
+    def build_graph(self, use_rewriter: bool = True, use_grader: bool = True):
+        """Compile the pipeline: [rewrite] -> retrieve -> [grade] -> generate.
 
-        workflow.add_node("transform_query", self.transform_query_node)
+        A disabled step is left out of the graph, so it costs no LLM call.
+        """
+        workflow = StateGraph(AgentState)
         workflow.add_node("retrieve", self.retrieve_node)
-        workflow.add_node("grade_documents", self.grade_documents_node)
         workflow.add_node("generate", self.generate_node)
 
-        workflow.set_entry_point("transform_query")
-        workflow.add_edge("transform_query", "retrieve")
-        workflow.add_edge("retrieve", "grade_documents")
-        workflow.add_edge("grade_documents", "generate")
-        workflow.add_edge("generate", END)
+        if use_rewriter:
+            workflow.add_node("transform_query", self.transform_query_node)
+            workflow.set_entry_point("transform_query")
+            workflow.add_edge("transform_query", "retrieve")
+        else:
+            workflow.set_entry_point("retrieve")
 
+        if use_grader:
+            workflow.add_node("grade_documents", self.grade_documents_node)
+            workflow.add_edge("retrieve", "grade_documents")
+            workflow.add_edge("grade_documents", "generate")
+        else:
+            workflow.add_edge("retrieve", "generate")
+
+        workflow.add_edge("generate", END)
         return workflow.compile()

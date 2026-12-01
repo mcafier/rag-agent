@@ -23,10 +23,14 @@ if "uploader_key" not in st.session_state:
 
 @st.cache_resource
 def get_engine():
-    # Initializes with the default PDF
     return RAGEngine()
 
+@st.cache_resource
+def get_graph():
+    return get_engine().build_graph()
+
 engine = get_engine()
+graph = get_graph()
 
 # --- SIDEBAR ---
 with st.sidebar:
@@ -97,9 +101,6 @@ if user_input:
     with st.chat_message("user"):
         st.markdown(user_input)
 
-    # Run Graph
-    app = engine.build_graph()
-    
     with st.chat_message("assistant"):
         with st.spinner("Thinking..."):
             inputs = {
@@ -107,7 +108,7 @@ if user_input:
                 "chat_history": st.session_state.chat_history[:-1]
             }
             
-            result = app.invoke(
+            result = graph.invoke(
                 inputs, config={"configurable": {"db": st.session_state.user_db}}
             )
             answer = result["answer"]
