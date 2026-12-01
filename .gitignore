@@ -14,12 +14,12 @@ vectorstore/
 # Claude
 CLAUDE.local.md
 .claude/
-notes/
-docs/
-plans/
+
 
 # uv 
 .venv/
+
 # Private working files
 notes/
 plans/
+docs/decisions.md

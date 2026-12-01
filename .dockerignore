@@ -1,0 +1,18 @@
+# Secrets: pass GROQ_API_KEY at runtime with -e, never bake it into the image
+.env
+
+# Local environments and caches
+.venv/
+__pycache__/
+*.pyc
+
+# Rebuilt on first start from data/; a local copy could be stale
+vectorstore/
+
+# Not needed to run the app
+.git/
+.claude/
+notes/
+plans/
+docs/
+CLAUDE.local.md
