@@ -83,7 +83,7 @@ st.title("📘 RAG Technical Assistant")
 
 # Context Indicator
 if st.session_state.user_db is None:
-    st.info("ℹ️ **Demo Mode:** Answering based on *'What Every Programmer Should Know About Memory'* (Drepper, 2007).")
+    st.info("ℹ️ **Demo Mode:** Answering based on six open-access papers on computational pathology (see data/SOURCES.md).")
 else:
     st.warning("⚠️ **Custom Mode:** Answering based on your uploaded document.")
 
